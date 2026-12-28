@@ -44,6 +44,10 @@ class JoinedEventCubit extends Cubit<JoinedEventState> {
     emit(JoinedEventState(joinedEventId: prefs.getString(_prefsKeyFor(uid))));
   }
 
+  /// Checks [rawCode]. A player who already joined that event goes straight
+  /// back in under the name they had there; anyone else is asked to choose a
+  /// name for this event ([JoinCodeStatus.choosingName]), starting from
+  /// [displayName], and then calls [joinWithName].
   Future<void> submitJoinCode(
     String rawCode, {
     required String uid,
@@ -52,45 +56,74 @@ class JoinedEventCubit extends Cubit<JoinedEventState> {
     final code = rawCode.trim().toUpperCase();
     if (code.isEmpty || state.joinedEventId != null) return;
 
-    emit(state.copyWith(joinCodeStatus: JoinCodeStatus.validating));
-    final event = await _eventRepository.getEventByJoinCode(code);
+    emit(const JoinedEventState(joinCodeStatus: JoinCodeStatus.validating));
+    try {
+      final event = await _eventRepository.getEventByJoinCode(code);
 
-    if (event == null) {
-      emit(state.copyWith(joinCodeStatus: JoinCodeStatus.unknownCode));
-      return;
-    }
+      if (event == null) {
+        emit(state.copyWith(joinCodeStatus: JoinCodeStatus.unknownCode));
+        return;
+      }
 
-    switch (event.status) {
-      case 'draft':
-        emit(state.copyWith(joinCodeStatus: JoinCodeStatus.notActivated));
-        return;
-      case 'closed':
-      case 'archived':
-        emit(state.copyWith(joinCodeStatus: JoinCodeStatus.closed));
-        return;
-      case 'live':
-        try {
-          await _participantRepository.joinEvent(
-            eventId: event.id,
-            uid: uid,
-            displayName: displayName,
-          );
-        } on DisplayNameTakenException {
-          emit(state.copyWith(joinCodeStatus: JoinCodeStatus.nameTaken));
+      switch (event.status) {
+        case 'draft':
+          emit(state.copyWith(joinCodeStatus: JoinCodeStatus.notActivated));
           return;
-        } catch (_) {
-          emit(state.copyWith(joinCodeStatus: JoinCodeStatus.error));
+        case 'closed':
+        case 'archived':
+          emit(state.copyWith(joinCodeStatus: JoinCodeStatus.closed));
           return;
-        }
-        final prefs = await SharedPreferences.getInstance();
-        await prefs.setString(_prefsKeyFor(uid), event.id);
-        emit(JoinedEventState(joinedEventId: event.id, joinCodeStatus: JoinCodeStatus.success));
-        return;
+        case 'live':
+          if (await _participantRepository.hasJoined(event.id, uid)) {
+            await _completeJoin(uid, event.id);
+            return;
+          }
+          emit(JoinedEventState(
+            joinCodeStatus: JoinCodeStatus.choosingName,
+            pendingEvent: event,
+            proposedName: displayName,
+          ));
+          return;
+        default:
+          emit(state.copyWith(joinCodeStatus: JoinCodeStatus.unknownCode));
+      }
+    } catch (_) {
+      emit(state.copyWith(joinCodeStatus: JoinCodeStatus.error));
     }
   }
 
+  /// Joins the event from the name step as [displayName]. If someone in that
+  /// event took the name first, goes back to the name step with free
+  /// alternatives in [JoinedEventState.nameSuggestions].
+  Future<void> joinWithName(String displayName, {required String uid}) async {
+    final event = state.pendingEvent;
+    final name = displayName.trim();
+    if (event == null || name.isEmpty) return;
+
+    emit(state.copyWith(joinCodeStatus: JoinCodeStatus.validating, proposedName: name));
+    try {
+      await _participantRepository.joinEvent(eventId: event.id, uid: uid, displayName: name);
+    } on DisplayNameTakenException {
+      final suggestions = await _participantRepository
+          .suggestDisplayNames(eventId: event.id, uid: uid, displayName: name)
+          .catchError((Object _) => const <String>[]);
+      emit(state.copyWith(joinCodeStatus: JoinCodeStatus.nameTaken, nameSuggestions: suggestions));
+      return;
+    } catch (_) {
+      emit(state.copyWith(joinCodeStatus: JoinCodeStatus.error));
+      return;
+    }
+    await _completeJoin(uid, event.id);
+  }
+
+  Future<void> _completeJoin(String uid, String eventId) async {
+    final prefs = await SharedPreferences.getInstance();
+    await prefs.setString(_prefsKeyFor(uid), eventId);
+    emit(JoinedEventState(joinedEventId: eventId, joinCodeStatus: JoinCodeStatus.success));
+  }
+
   void resetJoinCodeStatus() {
-    emit(state.copyWith(joinCodeStatus: JoinCodeStatus.idle));
+    emit(JoinedEventState(joinedEventId: state.joinedEventId));
   }
 
   Future<void> leaveEvent() async {
