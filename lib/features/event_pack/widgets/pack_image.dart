@@ -1,6 +1,7 @@
 import 'package:flutter/material.dart';
 import 'package:flutter_bloc/flutter_bloc.dart';
 
+import '../../../core/widgets/shimmer.dart';
 import '../../../theme/colors.dart';
 import '../../../theme/spacing.dart';
 import '../../../theme/typography.dart';
@@ -46,7 +47,10 @@ class PackImage extends StatelessWidget {
             width: double.infinity,
             fit: fit,
             errorBuilder: (context, error, stackTrace) => placeholder(failed: true),
-            loadingBuilder: (context, child, progress) => progress == null ? child : placeholder(failed: false),
+            loadingBuilder: (context, child, progress) => progress == null
+                ? child
+                // A soft sweep says "on its way" better than a still icon.
+                : ShimmerBox(color: AppColors.cream.withValues(alpha: 0.5), child: placeholder(failed: false)),
           );
     return ColoredBox(color: backgroundColor, child: image);
   }

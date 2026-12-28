@@ -1,6 +1,7 @@
 import 'dart:math' as math;
 
 import 'package:flutter/material.dart';
+import 'package:flutter/services.dart';
 
 /// Plays a one-shot, full-screen gust of red and white petals that blows
 /// across the screen from left to right — the "you unlocked something"
@@ -8,8 +9,11 @@ import 'package:flutter/material.dart';
 /// as the reveal card), ignores touches, and removes itself when done.
 ///
 /// Uses the same petal colours and oval shape as the login screen's
-/// ambient [PetalField], so the two read as one visual language.
+/// ambient [PetalField], so the two read as one visual language. Also
+/// gives a light vibration, which still happens when the device asks for
+/// reduced motion and the petals are skipped.
 void showPetalSweep(BuildContext context, {Duration duration = const Duration(milliseconds: 2600)}) {
+  HapticFeedback.mediumImpact();
   final overlay = Overlay.maybeOf(context, rootOverlay: true);
   if (overlay == null) return;
   if (MediaQuery.maybeDisableAnimationsOf(context) ?? false) return;
