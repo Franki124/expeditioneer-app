@@ -1,5 +1,7 @@
 import 'package:cloud_firestore/cloud_firestore.dart';
 
+import '../../rewards/domain/reward_milestone.dart';
+
 class Event {
   const Event({
     required this.id,
@@ -12,6 +14,7 @@ class Event {
     required this.journalCount,
     this.maxParticipants,
     this.contentVersion = 0,
+    this.rewards = RewardMilestone.defaults,
   });
 
   final String id;
@@ -28,6 +31,10 @@ class Event {
   /// changes, so a player's downloaded event pack knows to refresh.
   final int contentVersion;
 
+  /// The prizes for collecting 50 / 80 / 100% of the event's points, named
+  /// by the admin console.
+  final List<RewardMilestone> rewards;
+
   bool get isLive => status == 'live';
 
   factory Event.fromDoc(DocumentSnapshot<Map<String, dynamic>> doc) {
@@ -43,6 +50,7 @@ class Event {
       journalCount: (data['journalCount'] as num?)?.toInt() ?? 0,
       maxParticipants: (data['maxParticipants'] as num?)?.toInt(),
       contentVersion: (data['contentVersion'] as num?)?.toInt() ?? 0,
+      rewards: RewardMilestone.listFromData(data['rewards']),
     );
   }
 }
