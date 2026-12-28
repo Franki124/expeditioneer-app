@@ -206,16 +206,34 @@ class _ChooseEventNameDialogState extends State<ChooseEventNameDialog> {
           ],
         ),
       ),
-      actionsAlignment: MainAxisAlignment.center,
+      actionsPadding: const EdgeInsets.fromLTRB(16, 8, 16, 24),
       actions: [
-        AppButton(
-          label: 'Cancel',
-          variant: AppButtonVariant.secondary,
-          expand: false,
-          onPressed: () => Navigator.of(context).pop(),
+        // Same centered pair as the guest name dialog on the login screen.
+        Row(
+          mainAxisAlignment: MainAxisAlignment.center,
+          children: [
+            Flexible(
+              child: AppButton(
+                label: 'Cancel',
+                variant: AppButtonVariant.secondary,
+                expand: false,
+                dense: true,
+                fontSize: 14,
+                onPressed: () => Navigator.of(context).pop(),
+              ),
+            ),
+            const SizedBox(width: AppSpacing.md20),
+            Flexible(
+              child: AppButton(
+                label: 'Join',
+                expand: false,
+                dense: true,
+                fontSize: 14,
+                onPressed: _canJoin ? _submit : null,
+              ),
+            ),
+          ],
         ),
-        const SizedBox(width: AppSpacing.xs8),
-        AppButton(label: 'Join', expand: false, onPressed: _canJoin ? _submit : null),
       ],
     );
   }

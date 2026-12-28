@@ -144,19 +144,25 @@ class JournalScreen extends StatelessWidget {
                                             if (gestrals.isNotEmpty)
                                               _QuestSection(
                                                 title: 'Gestrals',
+                                                icon: Icons.auto_awesome_outlined,
                                                 journals: gestrals,
+                                                found: gestrals.where((j) => collected.contains(j.id)).length,
                                                 buildCard: buildCard,
                                               ),
                                             if (journalPages.isNotEmpty)
                                               _QuestSection(
                                                 title: 'Journals',
+                                                icon: Icons.menu_book_outlined,
                                                 journals: journalPages,
+                                                found: journalPages.where((j) => collected.contains(j.id)).length,
                                                 buildCard: buildCard,
                                               ),
                                             if (quizzes.isNotEmpty)
                                               _QuestSection(
                                                 title: 'Quizzes',
+                                                icon: Icons.quiz_outlined,
                                                 journals: quizzes,
+                                                found: quizzes.where((j) => collected.contains(j.id)).length,
                                                 buildCard: buildCard,
                                               ),
                                           ],
@@ -183,10 +189,22 @@ class JournalScreen extends StatelessWidget {
 }
 
 class _QuestSection extends StatelessWidget {
-  const _QuestSection({required this.title, required this.journals, required this.buildCard});
+  const _QuestSection({
+    required this.title,
+    required this.icon,
+    required this.journals,
+    required this.found,
+    required this.buildCard,
+  });
 
   final String title;
+
+  /// Shown before [title] so each category is recognizable at a glance.
+  final IconData icon;
   final List<Journal> journals;
+
+  /// How many of [journals] the player has already collected.
+  final int found;
   final Widget Function(Journal journal) buildCard;
 
   @override
@@ -194,7 +212,21 @@ class _QuestSection extends StatelessWidget {
     return Column(
       crossAxisAlignment: CrossAxisAlignment.start,
       children: [
-        Text(title, style: AppTypography.label(fontSize: 15)),
+        Row(
+          children: [
+            Icon(icon, size: 20, color: AppColors.gold),
+            const SizedBox(width: AppSpacing.xs8),
+            Text(title, style: AppTypography.label(fontSize: 15)),
+            const Spacer(),
+            Text(
+              '$found of ${journals.length} found',
+              style: AppTypography.body(
+                fontSize: 14,
+                color: found >= journals.length ? AppColors.gold : AppColors.creamDim,
+              ),
+            ),
+          ],
+        ),
         const SizedBox(height: AppSpacing.xs8),
         const FadingDivider(),
         const SizedBox(height: AppSpacing.sm12),

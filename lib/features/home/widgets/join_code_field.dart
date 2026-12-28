@@ -146,7 +146,10 @@ class _JoinCodeFieldState extends State<JoinCodeField> {
             const SizedBox(height: AppSpacing.xs8),
             Row(
               children: [
-                Expanded(
+                // Event codes are six characters, so the field only needs
+                // to be wide enough for those, not the whole row.
+                SizedBox(
+                  width: 200,
                   child: TextField(
                     controller: _controller,
                     textCapitalization: TextCapitalization.characters,

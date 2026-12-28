@@ -1,6 +1,7 @@
 import 'package:flutter/material.dart';
 import 'package:flutter_bloc/flutter_bloc.dart';
 
+import '../../core/widgets/petal_sweep.dart';
 import '../../core/widgets/reveal_modal.dart';
 import '../events/data/participant_repository.dart';
 import '../events/domain/journal.dart';
@@ -97,6 +98,7 @@ Future<QuestFindOutcome> completeQuestFind({
   if (!context.mounted) return QuestFindOutcome.completed;
   beforeNavigate?.call();
   if (!context.mounted) return QuestFindOutcome.completed;
+  showPetalSweep(context);
   await showDialog<void>(
     context: context,
     builder: (dialogContext) => RevealModal(
