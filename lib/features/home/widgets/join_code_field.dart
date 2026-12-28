@@ -114,11 +114,13 @@ class _JoinCodeFieldState extends State<JoinCodeField> {
             ),
           ],
         ),
+        actionsAlignment: MainAxisAlignment.center,
         actions: [
           TextButton(
             onPressed: () => Navigator.of(dialogContext).pop(),
             child: const Text('Cancel'),
           ),
+          const SizedBox(width: AppSpacing.sm12),
           AppButton(
             label: 'Try this name',
             expand: false,
@@ -168,7 +170,10 @@ class _JoinCodeFieldState extends State<JoinCodeField> {
             const SizedBox(height: AppSpacing.xs8),
             Row(
               children: [
-                Expanded(
+                // Event codes are six characters, so the field only needs
+                // to be wide enough for those, not the whole row.
+                SizedBox(
+                  width: 200,
                   child: TextField(
                     controller: _controller,
                     textCapitalization: TextCapitalization.characters,

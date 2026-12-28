@@ -6,6 +6,7 @@ import 'package:flutter_bloc/flutter_bloc.dart';
 import '../../../core/widgets/app_button.dart';
 import '../../../core/widgets/app_card.dart';
 import '../../../core/widgets/diamond_marker.dart';
+import '../../../core/widgets/petal_sweep.dart';
 import '../../../theme/colors.dart';
 import '../../../theme/radii.dart';
 import '../../../theme/spacing.dart';
@@ -566,7 +567,7 @@ class _AnswerButton extends StatelessWidget {
   }
 }
 
-class _CompletionPage extends StatelessWidget {
+class _CompletionPage extends StatefulWidget {
   const _CompletionPage({
     required this.pointsEarned,
     required this.totalPoints,
@@ -580,7 +581,26 @@ class _CompletionPage extends StatelessWidget {
   final VoidCallback onDone;
 
   @override
+  State<_CompletionPage> createState() => _CompletionPageState();
+}
+
+class _CompletionPageState extends State<_CompletionPage> {
+  @override
+  void initState() {
+    super.initState();
+    // Finishing a quiz is how it gets collected, so it earns the same
+    // petal gust as unlocking a journal.
+    WidgetsBinding.instance.addPostFrameCallback((_) {
+      if (mounted) showPetalSweep(context);
+    });
+  }
+
+  @override
   Widget build(BuildContext context) {
+    final pointsEarned = widget.pointsEarned;
+    final totalPoints = widget.totalPoints;
+    final timedOut = widget.timedOut;
+    final onDone = widget.onDone;
     return Padding(
       padding: const EdgeInsets.all(AppSpacing.lg32),
       child: Column(

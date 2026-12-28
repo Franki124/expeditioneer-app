@@ -19,6 +19,8 @@ class AppButton extends StatelessWidget {
     this.variant = AppButtonVariant.primary,
     this.expand = true,
     this.loading = false,
+    this.fontSize = 16,
+    this.dense = false,
   });
 
   final String label;
@@ -26,6 +28,10 @@ class AppButton extends StatelessWidget {
   final AppButtonVariant variant;
   final bool expand;
   final bool loading;
+  final double fontSize;
+
+  /// Tighter padding, for side-by-side buttons in a dialog's action row.
+  final bool dense;
 
   @override
   Widget build(BuildContext context) {
@@ -61,11 +67,28 @@ class AppButton extends StatelessWidget {
           ),
           child: Container(
             width: expand ? double.infinity : null,
-            padding: const EdgeInsets.symmetric(vertical: 15, horizontal: 24),
-            alignment: Alignment.center,
-            child: loading
-                ? SizedBox(width: 18, height: 18, child: CircularProgressIndicator(strokeWidth: 2, color: textColor))
-                : Text(label, style: AppTypography.label(fontSize: 16, color: textColor)),
+            padding: dense
+                ? const EdgeInsets.symmetric(vertical: 12, horizontal: 18)
+                : const EdgeInsets.symmetric(vertical: 15, horizontal: 24),
+            // A Container with an alignment grows to fill its parent, which
+            // made `expand: false` buttons stretch anyway; the size factors
+            // keep a non-expanded button hugging its label.
+            child: Center(
+              widthFactor: expand ? null : 1,
+              heightFactor: expand ? null : 1,
+              child: loading
+                  ? SizedBox(width: 18, height: 18, child: CircularProgressIndicator(strokeWidth: 2, color: textColor))
+                  : FittedBox(
+                      // Stay on one line on narrow phones: shrink the label
+                      // a little rather than wrapping it mid-word.
+                      fit: BoxFit.scaleDown,
+                      child: Text(
+                        label,
+                        maxLines: 1,
+                        style: AppTypography.label(fontSize: fontSize, color: textColor),
+                      ),
+                    ),
+            ),
           ),
         ),
       ),

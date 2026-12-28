@@ -31,15 +31,36 @@ class LoginScreen extends StatelessWidget {
           decoration: const InputDecoration(hintText: 'Display name'),
           onSubmitted: (value) => Navigator.of(dialogContext).pop(value.trim()),
         ),
+        insetPadding: const EdgeInsets.symmetric(horizontal: 24, vertical: 24),
+        actionsPadding: const EdgeInsets.fromLTRB(16, 8, 16, 24),
         actions: [
-          TextButton(
-            onPressed: () => Navigator.of(dialogContext).pop(),
-            child: const Text('Cancel'),
-          ),
-          TextButton(
-            onPressed: () =>
-                Navigator.of(dialogContext).pop(controller.text.trim()),
-            child: const Text('Continue'),
+          // One centered row, so the two buttons sit side by side with a
+          // gap instead of hugging the right edge.
+          Row(
+            mainAxisAlignment: MainAxisAlignment.center,
+            children: [
+              Flexible(
+                child: AppButton(
+                  label: 'Cancel',
+                  variant: AppButtonVariant.secondary,
+                  expand: false,
+                  dense: true,
+                  fontSize: 14,
+                  onPressed: () => Navigator.of(dialogContext).pop(),
+                ),
+              ),
+              const SizedBox(width: AppSpacing.md20),
+              Flexible(
+                child: AppButton(
+                  label: 'Continue',
+                  expand: false,
+                  dense: true,
+                  fontSize: 14,
+                  onPressed: () =>
+                      Navigator.of(dialogContext).pop(controller.text.trim()),
+                ),
+              ),
+            ],
           ),
         ],
       ),
@@ -120,8 +141,13 @@ class LoginScreen extends StatelessWidget {
                               ),
                             )
                           else
+                            // Hugs its label instead of spanning the whole
+                            // screen, with a larger label so it reads as
+                            // the one clear call to action.
                             AppButton(
                               label: 'Continue as a guest',
+                              expand: false,
+                              fontSize: 18,
                               onPressed: () => _promptGuestName(context),
                             ),
                         ],
