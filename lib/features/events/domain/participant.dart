@@ -10,6 +10,7 @@ class Participant {
     this.completedAt,
     this.totalPoints = 0,
     this.bonusPoints = 0,
+    this.rewardsClaimed = const {},
   });
 
   final String uid;
@@ -20,6 +21,10 @@ class Participant {
   final DateTime? completedAt;
   final int totalPoints;
   final int bonusPoints;
+
+  /// Milestone percents (50 / 80 / 100) whose prize staff have handed over,
+  /// marked in the admin console.
+  final Set<int> rewardsClaimed;
 
   factory Participant.fromDoc(DocumentSnapshot<Map<String, dynamic>> doc) {
     final data = doc.data()!;
@@ -32,6 +37,7 @@ class Participant {
       completedAt: (data['completedAt'] as Timestamp?)?.toDate(),
       totalPoints: (data['totalPoints'] as num?)?.toInt() ?? 0,
       bonusPoints: (data['bonusPoints'] as num?)?.toInt() ?? 0,
+      rewardsClaimed: ((data['rewardsClaimed'] as List?) ?? const []).whereType<num>().map((n) => n.toInt()).toSet(),
     );
   }
 }

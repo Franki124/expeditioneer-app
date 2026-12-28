@@ -26,6 +26,6 @@ const onboardingSlides = [
   OnboardingSlideData(
     icon: Icons.emoji_events_outlined,
     headline: 'Complete your expedition',
-    body: 'Collect every page to complete your expedition and climb the live leaderboard.',
+    body: 'Collect pages to earn points and unlock prizes at 50%, 80% and 100% of the expedition.',
   ),
 ];

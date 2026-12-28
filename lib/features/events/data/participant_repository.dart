@@ -102,18 +102,6 @@ class ParticipantRepository {
         .map((snapshot) => snapshot.docs.map((doc) => doc.id).toSet());
   }
 
-  Stream<List<Participant>> watchLeaderboard(String eventId, {int limit = 50}) {
-    return _firestore
-        .collection('events')
-        .doc(eventId)
-        .collection('participants')
-        .orderBy('totalPoints', descending: true)
-        .orderBy('lastScanAt')
-        .limit(limit)
-        .snapshots()
-        .map((snapshot) => snapshot.docs.map(Participant.fromDoc).toList());
-  }
-
   /// Records a found quest. Works offline: the writes go into one batch,
   /// which Firestore keeps on the device and sends once there's a
   /// connection, so this returns as soon as the find is saved locally. (A
@@ -138,8 +126,7 @@ class ParticipantRepository {
     final journalCount = (eventSnapshot?.data()?['journalCount'] as num?)?.toInt() ?? 0;
     final newCollected = currentCollected + 1;
     // The device's clock, not serverTimestamp(): a find queued offline would
-    // otherwise be stamped with the time it synced, which skews the
-    // leaderboard's lastScanAt tie-break.
+    // otherwise be stamped with the time it synced.
     final foundAt = Timestamp.now();
 
     final batch = _firestore.batch()
