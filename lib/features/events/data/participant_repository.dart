@@ -6,6 +6,7 @@ import 'package:flutter/foundation.dart';
 import '../domain/journal.dart';
 import '../domain/quiz_question.dart';
 
+import '../domain/display_name_suggestions.dart';
 import '../domain/participant.dart';
 
 /// Thrown by [ParticipantRepository.joinEvent] when [displayName] is already
@@ -51,11 +52,56 @@ class ParticipantRepository {
         .doc(normalizedName);
   }
 
+  /// Whether [uid] already has a participant doc in [eventId], i.e. joined
+  /// it before and picked a name there. Rejoining skips the name step.
+  Future<bool> hasJoined(String eventId, String uid) async {
+    final snapshot = await _participantDoc(eventId, uid).get();
+    return snapshot.exists;
+  }
+
+  /// Whether [displayName] is free for [uid] in [eventId]: nobody holds it,
+  /// or [uid] itself does. Names are only unique inside one event, so the
+  /// same name in another event never counts. Returns null when the check
+  /// can't reach the server; the join transaction still decides then.
+  Future<bool?> isDisplayNameAvailable({
+    required String eventId,
+    required String uid,
+    required String displayName,
+  }) async {
+    final normalized = normalizeDisplayName(displayName);
+    if (normalized.isEmpty) return false;
+    try {
+      final snapshot = await _nameReservationDoc(eventId, normalized).get();
+      return !snapshot.exists || snapshot.data()?['uid'] == uid;
+    } on FirebaseException {
+      return null;
+    }
+  }
+
+  /// Up to [count] names close to [displayName] that are still free in
+  /// [eventId], to offer when the one the player wanted is taken.
+  Future<List<String>> suggestDisplayNames({
+    required String eventId,
+    required String uid,
+    required String displayName,
+    int count = 3,
+  }) async {
+    final candidates = displayNameCandidates(displayName);
+    final availability = await Future.wait(
+      candidates.map((name) => isDisplayNameAvailable(eventId: eventId, uid: uid, displayName: name)),
+    );
+    return [
+      for (final (index, name) in candidates.indexed)
+        if (availability[index] ?? false) name,
+    ].take(count).toList();
+  }
+
   /// Joins [eventId] as [uid], reserving [displayName] for this event so no
   /// other participant can hold the same (normalized) name — keeps the
-  /// leaderboard unambiguous. Throws [DisplayNameTakenException] if another
-  /// participant already holds it. A no-op if [uid] has already joined
-  /// (rejoining under an already-held reservation is fine).
+  /// leaderboard unambiguous. Names are per event: holding a name in one
+  /// event never blocks it in another. Throws [DisplayNameTakenException] if
+  /// another participant of this event already holds it. A no-op if [uid]
+  /// has already joined.
   Future<void> joinEvent({
     required String eventId,
     required String uid,
@@ -81,11 +127,16 @@ class ParticipantRepository {
         'lastScanAt': null,
         'completedAt': null,
       });
-      transaction.set(reservationRef, {
-        'uid': uid,
-        'displayName': displayName,
-        'reservedAt': FieldValue.serverTimestamp(),
-      });
+      // The rules make reservations create-only, so writing one this player
+      // already holds (left over from an earlier attempt) would be refused
+      // and fail the whole join with a generic error. Keep the one they have.
+      if (!reservationSnapshot.exists) {
+        transaction.set(reservationRef, {
+          'uid': uid,
+          'displayName': displayName,
+          'reservedAt': FieldValue.serverTimestamp(),
+        });
+      }
     });
   }
 
@@ -100,18 +151,6 @@ class ParticipantRepository {
         .collection('scans')
         .snapshots()
         .map((snapshot) => snapshot.docs.map((doc) => doc.id).toSet());
-  }
-
-  Stream<List<Participant>> watchLeaderboard(String eventId, {int limit = 50}) {
-    return _firestore
-        .collection('events')
-        .doc(eventId)
-        .collection('participants')
-        .orderBy('totalPoints', descending: true)
-        .orderBy('lastScanAt')
-        .limit(limit)
-        .snapshots()
-        .map((snapshot) => snapshot.docs.map(Participant.fromDoc).toList());
   }
 
   /// Records a found quest. Works offline: the writes go into one batch,
@@ -138,8 +177,7 @@ class ParticipantRepository {
     final journalCount = (eventSnapshot?.data()?['journalCount'] as num?)?.toInt() ?? 0;
     final newCollected = currentCollected + 1;
     // The device's clock, not serverTimestamp(): a find queued offline would
-    // otherwise be stamped with the time it synced, which skews the
-    // leaderboard's lastScanAt tie-break.
+    // otherwise be stamped with the time it synced.
     final foundAt = Timestamp.now();
 
     final batch = _firestore.batch()

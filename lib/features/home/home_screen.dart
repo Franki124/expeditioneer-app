@@ -22,6 +22,7 @@ import '../events/data/event_repository.dart';
 import '../events/data/participant_repository.dart';
 import '../events/domain/event.dart';
 import '../events/domain/participant.dart';
+import '../rewards/widgets/reward_progress_tile.dart';
 import 'widgets/join_code_field.dart';
 import 'widgets/joined_event_card.dart';
 
@@ -166,6 +167,7 @@ class _JoinedEventSectionState extends State<_JoinedEventSection> {
                     crossAxisAlignment: CrossAxisAlignment.start,
                     children: [
                       JoinedEventCard(event: event, collectedCount: collected),
+                      RewardProgressTile(event: event, participant: participantSnapshot.data),
                       OfflineStatusRow(eventId: joinedEventId, uid: widget.uid),
                       if (!isDesktopWeb) ...[
                         const SizedBox(height: AppSpacing.sm12),

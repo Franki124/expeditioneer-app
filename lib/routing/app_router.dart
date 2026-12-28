@@ -8,10 +8,10 @@ import '../features/auth/presentation/login_screen.dart';
 import '../features/event_pack/presentation/event_pack_screen.dart';
 import '../features/home/home_screen.dart';
 import '../features/journal/journal_screen.dart';
-import '../features/leaderboard/leaderboard_screen.dart';
 import '../features/onboarding/cubit/onboarding_cubit.dart';
 import '../features/onboarding/onboarding_screen.dart';
 import '../features/profile/profile_screen.dart';
+import '../features/rewards/rewards_screen.dart';
 import '../features/scan/scan_screen.dart';
 import '../theme/breakpoints.dart';
 import '../theme/colors.dart';
@@ -92,8 +92,8 @@ class AppRouter {
             StatefulShellBranch(
               routes: [
                 GoRoute(
-                  path: RoutePaths.leaderboard,
-                  builder: (context, state) => const LeaderboardScreen(),
+                  path: RoutePaths.rewards,
+                  builder: (context, state) => const RewardsScreen(),
                 ),
               ],
             ),
@@ -156,9 +156,9 @@ class _AppShell extends StatelessWidget {
                   label: Text('Journals'),
                 ),
                 NavigationRailDestination(
-                  icon: Icon(Icons.leaderboard_outlined, color: AppColors.creamDim),
-                  selectedIcon: Icon(Icons.leaderboard_outlined, color: AppColors.gold),
-                  label: Text('Leaderboard'),
+                  icon: Icon(Icons.emoji_events_outlined, color: AppColors.creamDim),
+                  selectedIcon: Icon(Icons.emoji_events_outlined, color: AppColors.gold),
+                  label: Text('Rewards'),
                 ),
                 NavigationRailDestination(
                   icon: Icon(Icons.person_outline, color: AppColors.creamDim),
@@ -202,9 +202,9 @@ class _AppShell extends StatelessWidget {
             label: 'Journals',
           ),
           NavigationDestination(
-            icon: Icon(Icons.leaderboard_outlined, color: AppColors.creamDim),
-            selectedIcon: Icon(Icons.leaderboard_outlined, color: AppColors.gold),
-            label: 'Leaderboard',
+            icon: Icon(Icons.emoji_events_outlined, color: AppColors.creamDim),
+            selectedIcon: Icon(Icons.emoji_events_outlined, color: AppColors.gold),
+            label: 'Rewards',
           ),
           NavigationDestination(
             icon: Icon(Icons.person_outline, color: AppColors.creamDim),

@@ -3,7 +3,6 @@ import 'package:flutter_bloc/flutter_bloc.dart';
 import 'package:go_router/go_router.dart';
 
 import '../../../core/utils/upper_case_text_formatter.dart';
-import '../../../core/widgets/app_button.dart';
 import '../../../core/widgets/motion.dart';
 import '../../../routing/route_paths.dart';
 import '../../../theme/colors.dart';
@@ -12,6 +11,7 @@ import '../../../theme/typography.dart';
 import '../../auth/cubit/auth_cubit.dart';
 import '../../events/cubit/joined_event_cubit.dart';
 import '../../events/cubit/joined_event_state.dart';
+import '../../events/widgets/choose_event_name_dialog.dart';
 import 'active_events_box.dart';
 
 class JoinCodeField extends StatefulWidget {
@@ -25,7 +25,6 @@ class JoinCodeField extends StatefulWidget {
 
 class _JoinCodeFieldState extends State<JoinCodeField> {
   final _controller = TextEditingController();
-  String _lastAttemptedName = '';
   String _lastAttemptedCode = '';
 
   @override
@@ -35,18 +34,16 @@ class _JoinCodeFieldState extends State<JoinCodeField> {
   }
 
   /// [code] defaults to the text field; the "Happening now" box passes the
-  /// live event's code directly. Remembered so the name-taken retry re-joins
-  /// the same event whichever way it was started.
-  void _submit(BuildContext context, {String? code, String? displayName}) {
+  /// live event's code directly. Remembered so the Join button of that row
+  /// keeps its spinner through the name step.
+  void _submit(BuildContext context, {String? code}) {
     final uid = context.read<AuthCubit>().state.user?.uid;
     if (uid == null) return;
-    final name = displayName ?? widget.displayName;
-    _lastAttemptedName = name;
     _lastAttemptedCode = code ?? _controller.text;
     context.read<JoinedEventCubit>().submitJoinCode(
           _lastAttemptedCode,
           uid: uid,
-          displayName: name,
+          displayName: widget.displayName,
         );
   }
 
@@ -63,6 +60,7 @@ class _JoinCodeFieldState extends State<JoinCodeField> {
       case JoinCodeStatus.validating:
       case JoinCodeStatus.idle:
       case JoinCodeStatus.success:
+      case JoinCodeStatus.choosingName:
       case JoinCodeStatus.nameTaken:
         return null;
     }
@@ -86,57 +84,30 @@ class _JoinCodeFieldState extends State<JoinCodeField> {
     if (context.mounted) context.read<JoinedEventCubit>().resetJoinCodeStatus();
   }
 
-  Future<void> _showNameTakenDialog(BuildContext context) async {
-    final nameController = TextEditingController(text: _lastAttemptedName);
-    var retried = false;
-    await showAppDialog<void>(
-      context: context,
-      builder: (dialogContext) => AlertDialog(
-        backgroundColor: AppColors.navyPanel2,
-        title: Text('That name is taken', style: AppTypography.body(fontWeight: FontWeight.w700)),
-        content: Column(
-          mainAxisSize: MainAxisSize.min,
-          crossAxisAlignment: CrossAxisAlignment.start,
-          children: [
-            Text(
-              'Someone else in this event is already using that display name. '
-              'Pick a different name for this event.',
-              style: AppTypography.body(color: AppColors.creamDim),
-            ),
-            const SizedBox(height: AppSpacing.sm12),
-            TextField(
-              controller: nameController,
-              style: AppTypography.body(),
-              decoration: const InputDecoration(
-                hintText: 'Display name',
-                border: OutlineInputBorder(),
-              ),
-            ),
-          ],
-        ),
-        actionsAlignment: MainAxisAlignment.center,
-        actions: [
-          TextButton(
-            onPressed: () => Navigator.of(dialogContext).pop(),
-            child: const Text('Cancel'),
-          ),
-          const SizedBox(width: AppSpacing.sm12),
-          AppButton(
-            label: 'Try this name',
-            expand: false,
-            onPressed: () {
-              final newName = nameController.text.trim();
-              if (newName.isEmpty) return;
-              retried = true;
-              Navigator.of(dialogContext).pop();
-              _submit(context, code: _lastAttemptedCode, displayName: newName);
-            },
-          ),
-        ],
-      ),
+  /// The name step: the player picks the name this event's other players
+  /// will see. Shown again, with free alternatives, if the name was taken
+  /// by someone else between the check and the join.
+  Future<void> _chooseName(BuildContext context, JoinedEventState state) async {
+    final uid = context.read<AuthCubit>().state.user?.uid;
+    final event = state.pendingEvent;
+    final cubit = context.read<JoinedEventCubit>();
+    if (uid == null || event == null) {
+      cubit.resetJoinCodeStatus();
+      return;
+    }
+    final name = await showChooseEventNameDialog(
+      context,
+      event: event,
+      uid: uid,
+      initialName: state.proposedName,
+      initiallyTaken: state.joinCodeStatus == JoinCodeStatus.nameTaken,
+      initialSuggestions: state.nameSuggestions,
     );
-    nameController.dispose();
-    if (!retried && context.mounted) context.read<JoinedEventCubit>().resetJoinCodeStatus();
+    if (name == null) {
+      cubit.resetJoinCodeStatus();
+      return;
+    }
+    await cubit.joinWithName(name, uid: uid);
   }
 
   @override
@@ -149,15 +120,20 @@ class _JoinCodeFieldState extends State<JoinCodeField> {
           context.push(RoutePaths.eventPack);
           return;
         }
-        if (state.joinCodeStatus == JoinCodeStatus.nameTaken) {
-          _showNameTakenDialog(context);
+        if (state.joinCodeStatus == JoinCodeStatus.choosingName ||
+            state.joinCodeStatus == JoinCodeStatus.nameTaken) {
+          _chooseName(context, state);
           return;
         }
         final message = _messageFor(state.joinCodeStatus);
         if (message != null) _showJoinErrorDialog(context, message);
       },
       builder: (context, state) {
-        final validating = state.joinCodeStatus == JoinCodeStatus.validating;
+        // Busy from the code check until the join lands, name step included,
+        // so a second Join can't start underneath the dialog.
+        final validating = state.joinCodeStatus == JoinCodeStatus.validating ||
+            state.joinCodeStatus == JoinCodeStatus.choosingName ||
+            state.joinCodeStatus == JoinCodeStatus.nameTaken;
         final validatingTyped = validating && _lastAttemptedCode == _controller.text;
         return Column(
           crossAxisAlignment: CrossAxisAlignment.start,
